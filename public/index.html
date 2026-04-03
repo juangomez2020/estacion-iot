@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Estación IoT PRO</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: 'Segoe UI';
+  background: #0f172a;
+  color: white;
+}
+
+/* HEADER */
+header {
+  background: #1e293b;
+  padding: 15px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+/* CONTENEDOR */
+.container {
+  padding: 20px;
+  max-width: 1400px;
+  margin: auto;
+}
+
+/* CARDS */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 15px;
+}
+
+.card {
+  background: #1e293b;
+  padding: 15px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.value {
+  font-size: 22px;
+  margin-top: 5px;
+}
+
+/* BOTONES */
+button {
+  margin-top: 15px;
+  padding: 10px 15px;
+  border: none;
+  border-radius: 8px;
+  background: #38bdf8;
+  color: black;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+/* ALERTAS */
+#alertas {
+  margin-top: 10px;
+  color: #f87171;
+  font-weight: bold;
+}
+
+/* GRÁFICAS */
+.charts {
+  margin-top: 25px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr); /* 🔥 3 columnas fijas */
+  gap: 20px;
+}
+
+.chart-box {
+  background: #1e293b;
+  padding: 10px;
+  border-radius: 10px;
+  height: 280px; /* 🔥 ALTURA FIJA */
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-box h3 {
+  font-size: 14px;
+  margin: 5px 0;
+  text-align: center;
+}
+
+.chart-box canvas {
+  flex: 1;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>🌍 Estación Meteorológica IoT</header>
+
+<div class="container">
+
+<div id="estado">🟢 Conectado</div>
+<div id="alertas"></div>
+
+<button onclick="window.open('/exportar')">📥 Descargar Excel</button>
+
+<!-- CARDS -->
+<div class="cards">
+  <div class="card">🌡 Temp<div class="value" id="temp">--</div></div>
+  <div class="card">💧 Hum<div class="value" id="hum">--</div></div>
+  <div class="card">📊 Presión<div class="value" id="pres">--</div></div>
+  <div class="card">☀ Radiación<div class="value" id="rad">--</div></div>
+  <div class="card">🌬 Viento<div class="value" id="wind">--</div></div>
+  <div class="card">🌧 Lluvia<div class="value" id="rain">--</div></div>
+</div>
+
+<!-- GRÁFICAS -->
+<div class="charts">
+  <div class="chart-box"><h3>Temperatura</h3><canvas id="tempChart"></canvas></div>
+  <div class="chart-box"><h3>Humedad</h3><canvas id="humChart"></canvas></div>
+  <div class="chart-box"><h3>Presión</h3><canvas id="presChart"></canvas></div>
+  <div class="chart-box"><h3>Radiación</h3><canvas id="radChart"></canvas></div>
+  <div class="chart-box"><h3>Viento</h3><canvas id="windChart"></canvas></div>
+  <div class="chart-box"><h3>Lluvia</h3><canvas id="rainChart"></canvas></div>
+</div>
+
+</div>
+
+<script>
+
+let ultimoTimestamp = null;
+
+function crearChart(id, label) {
+  return new Chart(document.getElementById(id), {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        label: label,
+        data: [],
+        borderColor: '#38bdf8',
+        backgroundColor: 'rgba(56,189,248,0.1)',
+        tension: 0.3,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false, // 🔥 CLAVE
+      plugins: {
+        legend: {
+          labels: { color: 'white' }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: 'white' }
+        },
+        y: {
+          ticks: { color: 'white' }
+        }
+      }
+    }
+  });
+}
+
+const charts={
+temp:crearChart("tempChart","Temp"),
+hum:crearChart("humChart","Hum"),
+pres:crearChart("presChart","Pres"),
+rad:crearChart("radChart","Rad"),
+wind:crearChart("windChart","Wind"),
+rain:crearChart("rainChart","Rain")
+};
+
+function actualizar(){
+fetch("/datos")
+.then(r=>r.json())
+.then(d=>{
+if(!d||!d.fecha)return;
+
+if(d.fecha===ultimoTimestamp)return;
+ultimoTimestamp=d.fecha;
+
+document.getElementById("estado").innerText="🟢 "+new Date().toLocaleTimeString();
+
+document.getElementById("temp").innerText=d.temperatura+" °C";
+document.getElementById("hum").innerText=d.humedad+" %";
+document.getElementById("pres").innerText=d.presion+" hPa";
+document.getElementById("rad").innerText=d.radiacion;
+document.getElementById("wind").innerText=d.viento+" km/h";
+document.getElementById("rain").innerText=d.lluvia;
+
+const t=new Date().toLocaleTimeString();
+
+actualizarChart(charts.temp,t,d.temperatura);
+actualizarChart(charts.hum,t,d.humedad);
+actualizarChart(charts.pres,t,d.presion);
+actualizarChart(charts.rad,t,d.radiacion);
+actualizarChart(charts.wind,t,d.viento);
+actualizarChart(charts.rain,t,d.lluvia);
+
+});
+}
+
+function actualizarChart(chart,label,value){
+chart.data.labels.push(label);
+chart.data.datasets[0].data.push(value);
+
+if(chart.data.labels.length>15){
+chart.data.labels.shift();
+chart.data.datasets[0].data.shift();
+}
+
+chart.update();
+}
+
+setInterval(actualizar,3000);
+
+</script>
+
+</body>
+</html>
